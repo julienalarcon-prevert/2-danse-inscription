@@ -1,52 +1,73 @@
 <?php
 require_once 'db_config.php';
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    try {
-        $mode = $_POST['paiement'];
-        $somme_totale = (float)$_POST['somme'];
-        
-        // On récupère la bonne valeur selon le mode de paiement
-        $nbr_cheques = (isset($_POST['nbr_cheques']) && $mode === 'cheque') ? (int)$_POST['nbr_cheques'] : 1;
-        $nbr_espece = (isset($_POST['nbr_espece']) && $mode === 'especes') ? (int)$_POST['nbr_espece'] : 1;
+$nom = $_POST['nom'] ?? '';
+$prenom = $_POST['prenom'] ?? '';
+$date_naissance = $_POST['date_naissance'] ?? null;
+$taille_tshirt = $_POST['taille_tshirt'] ?? '';
+$timidite = $_POST['timidite'] ?? 5;
+$age = $_POST['age'] ?? 0;
+$groupe = $_POST['groupe'] ?? '';
+$adresse = $_POST['adresse'] ?? '';
+$responsable = $_POST['responsable'] ?? '';
+$telephone = $_POST['telephone_responsable'] ?? '';
+$tel_adh = $_POST['telephone_adherent'] ?? '';
+$email = $_POST['email'] ?? '';
+$somme = $_POST['somme'] ?? 0;
+$paiement = $_POST['paiement'] ?? '';
+$aide_type = $_POST['aide_type'] ?? 'aucun';
+$aide_code = $_POST['aide_code'] ?? '';
 
-        // Gestion du premier versement espèces
-        $especes_versees = 0;
-        if ($mode === 'especes' && isset($_POST['paiement_remis'])) {
-            $especes_versees = $somme_totale / ($nbr_espece > 0 ? $nbr_espece : 1);
-        }
+$droit_image = isset($_POST['droit_image']) ? 1 : 0;
+$accept_reglement = isset($_POST['accept_reglement']) ? 1 : 0;
 
-        $sql = "INSERT INTO adherents (
-            nom, prenom, age, groupe, adresse, responsable_legal, 
-            telephone, aide_type, aide_code, moyen_paiement, 
-            somme_totale, nbr_cheques, nbr_espece, cheques_encaisses, 
-            especes_versees, date_inscription
-        ) VALUES (
-            :nom, :prenom, :age, :groupe, :adresse, :resp, 
-            :tel, :aide_t, :aide_c, :mode, 
-            :somme, :nc, :ne, 0, :ev, NOW()
-        )";
+// On récupère le nombre envoyé par le formulaire
+$nbr_saisi = isset($_POST['nbr_echeances']) ? (int)$_POST['nbr_echeances'] : 1;
 
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute([
-            ':nom'    => $_POST['nom'],
-            ':prenom' => $_POST['prenom'],
-            ':age'    => $_POST['age'],
-            ':groupe' => $_POST['groupe'],
-            ':adresse'=> $_POST['adresse'],
-            ':resp'   => ($_POST['age'] < 18) ? $_POST['responsable'] : 'MAJEUR',
-            ':tel'    => ($_POST['age'] >= 18) ? $_POST['telephone_adherent'] : $_POST['telephone_responsable'],
-            ':aide_t' => $_POST['aide_type'],
-            ':aide_c' => $_POST['aide_code'] ?? null,
-            ':mode'   => $mode,
-            ':somme'  => $somme_totale,
-            ':nc'     => $nbr_cheques,
-            ':ne'     => $nbr_espece,
-            ':ev'     => $especes_versees
-        ]);
+// On dispatch dans la bonne colonne pour la BDD
+$nbr_cheques = ($paiement === 'cheque') ? $nbr_saisi : 0;
+$nbr_espece = ($paiement === 'especes') ? $nbr_saisi : 0;
 
-        header("Location: index.php?status=success");
-    } catch (PDOException $e) {
-        die("Erreur de sauvegarde : " . $e->getMessage());
-    }
+// Si c'est un paiement direct (CB/Virement), on met 1 par défaut dans nbr_espece pour la cohérence
+if ($paiement !== 'cheque' && $paiement !== 'especes') {
+    $nbr_cheques = 0;
+    $nbr_espece = 1; 
 }
+
+$sql = "INSERT INTO adherents (
+    nom, prenom, date_naissance, taille_tshirt, timidite, age, groupe, 
+    adresse, responsable_legal, telephone, telephone_adherent, 
+    email, somme_totale, moyen_paiement, nbr_cheques, nbr_espece, 
+    aide_type, aide_code, droit_image, accept_reglement, date_inscription
+) VALUES (
+    :nom, :prenom, :date_naissance, :taille_tshirt, :timidite, :age, :groupe, 
+    :adresse, :responsable, :telephone, :tel_adh, 
+    :email, :somme, :paiement, :nbr_chq, :nbr_esp, 
+    :aide_type, :aide_code, :droit_image, :accept_reglement, NOW()
+)";
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute([
+    ':nom' => $nom,
+    ':prenom' => $prenom,
+    ':date_naissance' => $date_naissance,
+    ':taille_tshirt' => $taille_tshirt,
+    ':timidite' => $timidite,
+    ':age' => $age,
+    ':groupe' => $groupe,
+    ':adresse' => $adresse,
+    ':responsable' => $responsable,
+    ':telephone' => $telephone,
+    ':tel_adh' => $tel_adh,
+    ':email' => $email,
+    ':somme' => $somme,
+    ':paiement' => $paiement,
+    ':nbr_chq' => $nbr_cheques,
+    ':nbr_esp' => $nbr_espece,
+    ':aide_type' => $aide_type,
+    ':aide_code' => $aide_code,
+    ':droit_image' => $droit_image,
+    ':accept_reglement' => $accept_reglement
+]);
+
+header('Location: index.php?status=success');

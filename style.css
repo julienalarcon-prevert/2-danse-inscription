@@ -103,3 +103,37 @@ button:hover {
     border-radius: 4px;
     border: 1px solid #ccc;
 }
+
+/* Tablettes et Mobiles */
+@media (max-width: 768px) {
+    .container {
+        width: 95%;
+        padding: 10px;
+    }
+
+    /* Met le Nom et le Prénom l'un sous l'autre */
+    input[name="nom"], input[name="prenom"] {
+        width: 100% !important;
+        display: block !important;
+        margin-bottom: 10px;
+    }
+
+    /* Agrandit les boutons pour qu'ils soient faciles à cliquer au doigt */
+    button, .nav-links a {
+        width: 100%;
+        text-align: center;
+        padding: 15px;
+        margin-bottom: 5px;
+    }
+
+    /* Empile les liens de navigation au lieu de les mettre en ligne */
+    .nav-links {
+        flex-direction: column;
+    }
+
+    /* Tableaux : on permet le défilement horizontal si ça dépasse */
+    table {
+        display: block;
+        overflow-x: auto;
+    }
+}

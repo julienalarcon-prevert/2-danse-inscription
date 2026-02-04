@@ -15,12 +15,24 @@
         .checkbox-group input { width: auto; margin: 0; }
         .nav-links { display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 10px; }
         hr { border: 0; border-top: 1px solid #eee; margin: 20px 0; }
+
+        /* Styles pour l'auto-complétion */
+        .search-container { background: #ebf5fb; padding: 15px; border-radius: 8px; margin-bottom: 25px; border: 2px dashed #3498db; position: relative; }
+        #search-results { position: absolute; background: white; border: 1px solid #ccc; width: 100%; max-width: 400px; display: none; z-index: 1000; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .search-item { padding: 10px; cursor: pointer; border-bottom: 1px solid #eee; }
+        .search-item:hover { background: #3498db; color: white; }
     </style>
 </head>
 <body>
 
 <div class="container">
     <div id="success-alert" class="alert">✅ L'adhérent a été enregistré avec succès !</div>
+
+    <div class="search-container">
+        <label>🔍 <strong>Ré-inscription ?</strong> Rechercher un ancien adhérent :</label>
+        <input type="text" id="auto-search" placeholder="Tapez le nom ou le prénom..." autocomplete="off" style="width: 100%; padding: 10px; margin-top: 10px; border-radius: 4px; border: 1px solid #ccc;">
+        <div id="search-results"></div>
+    </div>
 
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <h2>Fiche Adhérent</h2>
@@ -31,17 +43,36 @@
         </div>
     </div>
     
-    <form action="save.php" method="POST">
+    <form action="save.php" method="POST" id="form-inscription">
         <h3>Informations de l'Adhérent</h3>
         <div class="form-group">
             <label>Nom / Prénom</label>
-            <input type="text" name="nom" placeholder="Nom" required style="width: 48%; display: inline-block;">
-            <input type="text" name="prenom" placeholder="Prénom" required style="width: 48%; display: inline-block;">
+            <input type="text" name="nom" id="nom" placeholder="Nom" required style="width: 48%; display: inline-block;">
+            <input type="text" name="prenom" id="prenom" placeholder="Prénom" required style="width: 48%; display: inline-block;">
         </div>
 
         <div class="form-group">
             <label>Âge</label>
             <input type="number" name="age" id="age-input" oninput="toggleTuteurSection()" required>
+        </div>
+
+        <div class="form-group">
+            <label>Taille T-shirt</label>
+            <select name="taille_tshirt" id="taille_tshirt">
+                <option value="">-- Choisir une taille --</option>
+                <option value="6ans">6 ans</option><option value="8ans">8 ans</option>
+                <option value="10ans">10 ans</option><option value="12ans">12 ans</option>
+                <option value="S">S</option><option value="M">M</option>
+                <option value="L">L</option><option value="XL">XL</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Timidité (1: Très à l'aise - 10: Très timide)</label>
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <input type="range" name="timidite" id="timidite" min="1" max="10" value="5" style="flex: 1;" oninput="this.nextElementSibling.value = this.value">
+                <output style="font-weight: bold; color: #3498db;">5</output>
+            </div>
         </div>
 
         <div class="form-group hidden" id="tel-adherent-group">
@@ -65,7 +96,7 @@
 
         <div class="form-group">
             <label>Adresse complète</label>
-            <textarea name="adresse" rows="2" placeholder="N°, rue, code postal, ville..."></textarea>
+            <textarea name="adresse" id="adresse" rows="2" placeholder="N°, rue, code postal, ville..."></textarea>
         </div>
 
         <div id="section-tuteur">
@@ -135,11 +166,61 @@
             <div id="price-detail" class="price-info"></div>
         </div>
 
-        <button type="submit" style="margin-top: 20px; background-color: #2c3e50; color: white;">Enregistrer l'adhésion</button>
+        <hr>
+        <div class="payment-detail" style="background: #fff3e0; border-left: 4px solid #ff9800;">
+            <label class="checkbox-group">
+                <input type="checkbox" name="droit_image" value="1" required> <b>Autorisation Droit à l'image</b>
+            </label>
+            <label class="checkbox-group">
+                <input type="checkbox" name="accept_reglement" value="1" required> <b>Règlement intérieur accepté</b>
+            </label>
+        </div>
+
+        <button type="submit" style="margin-top: 20px; background-color: #2c3e50; color: white; width: 100%; padding: 15px; font-size: 1.1em; cursor: pointer; border: none; border-radius: 4px;">Enregistrer l'adhésion</button>
     </form>
 </div>
 
 <script>
+    // --- GESTION DE LA RECHERCHE AUTOMATIQUE ---
+    const searchInput = document.getElementById('auto-search');
+    const searchResults = document.getElementById('search-results');
+
+    searchInput.addEventListener('input', function() {
+        let val = this.value;
+        if (val.length > 1) {
+            fetch('fetch_adherent.php?q=' + val)
+                .then(res => res.json())
+                .then(data => {
+                    searchResults.innerHTML = '';
+                    searchResults.style.display = 'block';
+                    data.forEach(item => {
+                        let div = document.createElement('div');
+                        div.classList.add('search-item');
+                        div.innerHTML = `<strong>${item.nom.toUpperCase()}</strong> ${item.prenom} (${item.groupe})`;
+                        div.onclick = () => {
+                            // Remplissage automatique des champs existants
+                            document.getElementById('nom').value = item.nom;
+                            document.getElementById('prenom').value = item.prenom;
+                            document.getElementById('age-input').value = item.age;
+                            document.getElementById('adresse').value = item.adresse || '';
+                            document.getElementById('tel_adherent').value = item.telephone_adherent || '';
+                            document.getElementById('tel_responsable').value = item.telephone || '';
+                            document.getElementById('responsable_input').value = item.responsable_legal || '';
+                            
+                            searchResults.style.display = 'none';
+                            searchInput.value = '';
+                            toggleTuteurSection();
+                            updatePrice();
+                        };
+                        searchResults.appendChild(div);
+                    });
+                });
+        } else {
+            searchResults.style.display = 'none';
+        }
+    });
+
+    // --- LOGIQUE MAJEUR / MINEUR ---
     function toggleTuteurSection() {
         const age = document.getElementById('age-input').value;
         const sectionTuteur = document.getElementById('section-tuteur');
@@ -149,45 +230,42 @@
         const respInput = document.getElementById('responsable_input');
 
         if (age !== "" && parseInt(age) >= 18) {
-            // Majeur : On montre son tel, on cache le tuteur
             sectionTuteur.classList.add('hidden');
             telAdherentGroup.classList.remove('hidden');
-            
             telAdherentInput.required = true;
             telRespInput.required = false;
             respInput.required = false;
         } else {
-            // Mineur ou vide : On cache son tel, on montre le tuteur
             sectionTuteur.classList.remove('hidden');
             telAdherentGroup.classList.add('hidden');
-            
             telAdherentInput.required = false;
             telRespInput.required = true;
             respInput.required = true;
         }
     }
 
+    // --- LOGIQUE PAIEMENT ---
     function toggleMultiPaymentOptions() {
         const paiement = document.getElementById('paiement-select').value;
         const multiDiv = document.getElementById('multi-payment-options');
         const textRemis = document.getElementById('text-remis');
         const nbrSelect = document.getElementById('nbr_echeances');
         
-        if (paiement === 'cheque') {
+        // ON GARDE LE MÊME NOM POUR PHP
+        nbrSelect.name = "nbr_echeances"; 
+
+        if (paiement === 'cheque' || paiement === 'especes') {
             multiDiv.classList.remove('hidden');
-            textRemis.innerText = "Les chèques ont été remis physiquement";
-            nbrSelect.name = "nbr_cheques"; 
-        } else if (paiement === 'especes') {
-            multiDiv.classList.remove('hidden');
-            textRemis.innerText = "Le premier versement en espèces a été reçu";
-            nbrSelect.name = "nbr_espece"; 
+            textRemis.innerText = (paiement === 'cheque') 
+                ? "Les chèques ont été remis physiquement" 
+                : "Le premier versement en espèces a été reçu";
         } else {
             multiDiv.classList.add('hidden');
-            nbrSelect.name = "nbr_echeances"; 
         }
         updatePrice();
     }
 
+    // --- CALCUL DU PRIX ---
     function updatePrice() {
         const basePrices = {
             'baby': 120, 'bambino': 120, 'benjamines': 160,
@@ -234,7 +312,7 @@
             document.getElementById('success-alert').style.display = 'block';
             setTimeout(() => { document.getElementById('success-alert').style.display = 'none'; }, 5000);
         }
-        toggleTuteurSection(); // Initialise l'affichage au chargement
+        toggleTuteurSection();
         toggleMultiPaymentOptions(); 
     };
 </script>
